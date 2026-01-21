@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================
+// USERS
+// =============================================
+
+model User {
+  id        String   @id @default(cuid())
+  email     String?  @unique
+  name      String?
+  language  String   @default("en") // en, ur, ar
+  theme     String   @default("light")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  decisions      Decision[]
+  istikharaLogs  IstikharaLog[]
+  conversations  Conversation[]
+}
+
+// =============================================
+// DECISIONS
+// =============================================
+
+model Decision {
+  id              String    @id @default(cuid())
+  userId          String
+  title           String
+  description     String?
+  category        String    // career, marriage, financial, health, education, relocation, relationship, other
+  status          String    @default("pending") // pending, in_progress, decided, resolved, abandoned
+  urgency         String    @default("medium") // low, medium, high, critical
+  currentStep     Int       @default(1) // 1-7 for the framework steps
+  coolingOffUntil DateTime?
+  finalDecision   String?
+  outcome         String?
+  lessonsLearned  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updates       DecisionUpdate[]
+  steps         DecisionStep[]
+  consultations Consultation[]
+  istikharaLogs IstikharaLog[]
+  proscons      ProsCons[]
+
+  @@index([userId])
+}
+
+model DecisionUpdate {
+  id         String   @id @default(cuid())
+  decisionId String
+  content    String
+  createdAt  DateTime @default(now())
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+}
+
+model DecisionStep {
+  id          String    @id @default(cuid())
+  decisionId  String
+  stepNumber  Int       // 1-7
+  stepName    String    // define, permissibility, knowledge, consult, weigh, istikhara, decide
+  userNotes   String?
+  aiGuidance  String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, stepNumber])
+}
+
+model ProsCons {
+  id         String  @id @default(cuid())
+  decisionId String
+  type       String  // pro, con
+  content    String
+  weight     Int     @default(1) // 1-5 importance
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+}
+
+// =============================================
+// ISTIKHARA
+// =============================================
+
+model IstikharaLog {
+  id              String    @id @default(cuid())
+  userId          String
+  decisionId      String?
+  prayedAt        DateTime  @default(now())
+  reflectionNotes String?
+  signsObserved   String?
+  feeling         String?   // peace, unease, neutral, uncertain
+  dreamNotes      String?
+  createdAt       DateTime  @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  decision Decision? @relation(fields: [decisionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+// =============================================
+// CONSULTATIONS (SHURA)
+// =============================================
+
+model Consultation {
+  id              String   @id @default(cuid())
+  decisionId      String
+  personConsulted String
+  relationship    String?  // family, friend, scholar, mentor, professional
+  advice          String
+  isAnonymous     Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+}
+
+// =============================================
+// AI CONVERSATIONS
+// =============================================
+
+model Conversation {
+  id         String   @id @default(cuid())
+  userId     String
+  decisionId String?
+  title      String?
+  messages   Json     @default("[]") // Array of {role, content, timestamp}
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// =============================================
+// IMPULSE CONTROL
+// =============================================
+
+model ImpulseCheck {
+  id              String   @id @default(cuid())
+  userId          String
+  decisionId      String?
+  emotionalState  String   // calm, anxious, excited, angry, sad, stressed
+  urgencyFelt     String   // none, low, medium, high, extreme
+  checklistItems  Json     @default("[]") // Array of checked items
+  coolingOffHours Int?
+  futureLetterTo  String?  // Letter to future self
+  createdAt       DateTime @default(now())
+
+  @@index([userId])
+}
+
+// =============================================
+// DUAS
+// =============================================
+
+model Dua {
+  id              String  @id @default(cuid())
+  name            String
+  nameArabic      String?
+  arabicText      String
+  transliteration String
+  translation     String
+  audioUrl        String?
+  category        String  // istikhara, guidance, ease, clarity, protection, general
+  source          String? // Quran reference or Hadith source
+  sortOrder       Int     @default(0)
+}
